@@ -5,6 +5,7 @@
 /** @var string $title */
 /** @var string $action */
 /** @var \Framework\Support\LinkGenerator $link */
+/** @var \Framework\Auth\AppUser $user */
 ?>
 
 <h1><?= htmlspecialchars($title) ?></h1>
@@ -26,15 +27,17 @@
         <option value="public" <?= $report->visibility === 'public' ? 'selected' : '' ?>>Verejný</option>
     </select>
 
-    <label for="owner_id">Vlastník</label>
-    <select id="owner_id" name="owner_id">
-        <option value="">- bez vlastníka -</option>
-        <?php foreach ($users as $u) { ?>
-            <option value="<?= (int)$u->id ?>" <?= $report->userId === $u->id ? 'selected' : '' ?>>
-                <?= htmlspecialchars($u->username) ?>
-            </option>
-        <?php } ?>
-    </select>
+    <?php if ($user->isAdmin()) { ?>
+        <label for="owner_id">Vlastník</label>
+        <select id="owner_id" name="owner_id">
+            <option value="">- bez vlastníka -</option>
+            <?php foreach ($users as $u) { ?>
+                <option value="<?= (int)$u->id ?>" <?= $report->userId === $u->id ? 'selected' : '' ?>>
+                    <?= htmlspecialchars($u->username) ?>
+                </option>
+            <?php } ?>
+        </select>
+    <?php } ?>
 
     <div>
         <button type="submit" class="btn">Uložiť</button>

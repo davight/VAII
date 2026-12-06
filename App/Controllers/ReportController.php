@@ -18,20 +18,15 @@ use Framework\Http\Responses\Response;
 class ReportController extends BaseController
 {
     /**
-     * Authorizes controller actions based on the specified action name.
-     *
-     * In this implementation, all actions are authorized unconditionally.
-     *
-     * @param string $action The action name to authorize.
-     * @return bool Returns true, allowing all actions.
+     * Reports can be managed only by logged in users. Ownership is checked in the individual actions.
      */
     public function authorize(Request $request, string $action): bool
     {
-        return true;
+        return $this->user->isLoggedIn();
     }
 
     /**
-     * Lists all reports (Read).
+     * Lists the user's own reports, administrators see all of them (Read).
      */
     public function index(Request $request): Response
     {
@@ -39,7 +34,10 @@ class ReportController extends BaseController
         foreach (User::getAll() as $u) {
             $users[$u->id] = $u;
         }
-        return $this->html(['reports' => Report::getAll(orderBy: 'id DESC'), 'users' => $users]);
+        $reports = $this->user->isAdmin()
+            ? Report::getAll(orderBy: 'id DESC')
+            : Report::getAll('user_id = ?', [$this->user->getId()], 'id DESC');
+        return $this->html(['reports' => $reports, 'users' => $users]);
     }
 
     /**
@@ -48,9 +46,9 @@ class ReportController extends BaseController
     public function create(Request $request): Response
     {
         $report = new Report();
+        $report->userId = $this->user->getId();
         if ($request->isPost()) {
-            $report->setFromRequest($request);
-            $report->userId = $this->postedUserId($request);
+            $this->fillFromRequest($report, $request);
             $report->save();
             return $this->redirect($this->url('report.index'));
         }
@@ -65,19 +63,14 @@ class ReportController extends BaseController
     /**
      * Shows the form for an existing report and saves changes on POST (Update).
      *
-     * @throws HttpException If the report does not exist.
+     * @throws HttpException If the report does not exist or belongs to another user.
      */
     public function edit(Request $request): Response
     {
         $id = $request->value('id');
-        $report = Report::getOne($id);
-        if ($report === null) {
-            throw new HttpException(404, 'Report neexistuje.');
-        }
+        $report = $this->findOwnReport($id);
         if ($request->isPost()) {
-            $report->setFromRequest($request);
-            $report->id = (int)$id;
-            $report->userId = $this->postedUserId($request);
+            $this->fillFromRequest($report, $request);
             $report->save();
             return $this->redirect($this->url('report.index'));
         }
@@ -92,16 +85,12 @@ class ReportController extends BaseController
     /**
      * Deletes a report (Delete). Only accepts POST.
      *
-     * @throws HttpException If the report does not exist.
+     * @throws HttpException If the report does not exist or belongs to another user.
      */
     public function delete(Request $request): Response
     {
         if ($request->isPost()) {
-            $report = Report::getOne($request->post('id'));
-            if ($report === null) {
-                throw new HttpException(404, 'Report neexistuje.');
-            }
-            $report->delete();
+            $this->findOwnReport($request->post('id'))->delete();
         }
         return $this->redirect($this->url('report.index'));
     }
@@ -110,23 +99,46 @@ class ReportController extends BaseController
      * Displays the report editor page.
      *
      * @return Response The response object containing the rendered HTML for the editor page.
-     * @throws HttpException If the report does not exist.
+     * @throws HttpException If the report does not exist or belongs to another user.
      */
     public function editor(Request $request): Response
     {
-        $report = Report::getOne($request->value('id'));
-        if ($report === null) {
-            throw new HttpException(404, 'Report neexistuje.');
-        }
-        return $this->html(['report' => $report]);
+        return $this->html(['report' => $this->findOwnReport($request->value('id'))]);
     }
 
     /**
-     * Owner (1:N User -> Report) from the form; empty selection means no owner.
+     * Returns the report if the current user may manage it.
+     *
+     * @throws HttpException 404 if the report does not exist, 403 if it belongs to another user.
      */
-    private function postedUserId(Request $request): ?int
+    private function findOwnReport(mixed $id): Report
     {
-        $value = $request->post('owner_id');
-        return ($value === null || $value === '') ? null : (int)$value;
+        $report = Report::getOne($id);
+        if ($report === null) {
+            throw new HttpException(404, 'Report neexistuje.');
+        }
+        if (!$this->user->isAdmin() && $report->userId !== $this->user->getId()) {
+            throw new HttpException(403);
+        }
+        return $report;
+    }
+
+    /**
+     * Copies only the editable fields. Model::setFromRequest() is not used, because it would let the user overwrite
+     * the id or the owner. Only an administrator may choose the owner (1:N User -> Report).
+     */
+    private function fillFromRequest(Report $report, Request $request): void
+    {
+        $report->name = $request->post('name');
+        $report->width = (int)$request->post('width');
+        $report->height = (int)$request->post('height');
+        $report->visibility = $request->post('visibility') === 'public' ? 'public' : 'private';
+
+        if ($this->user->isAdmin()) {
+            $owner = $request->post('owner_id');
+            $report->userId = ($owner === null || $owner === '') ? null : (int)$owner;
+        } else {
+            $report->userId = $this->user->getId();
+        }
     }
 }
