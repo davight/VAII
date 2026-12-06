@@ -274,6 +274,11 @@ footer p {
     padding: 0.4rem;
 }
 
+/* Form validation message */
+.error {
+    color: #b00020;
+}
+
 /* Measurement filter and statistics */
 .filter-form {
     display: flex;

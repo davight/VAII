@@ -12,9 +12,16 @@ use Framework\Http\Responses\Response;
 
 class SensorController extends BaseController
 {
+    /**
+     * Logged in users can read, only administrators can change data.
+     */
     public function authorize(Request $request, string $action): bool
     {
-        return true;
+        if (!$this->user->isLoggedIn()) {
+            return false;
+        }
+        // PHP method names are case-insensitive, so any action not listed here requires an administrator
+        return in_array(strtolower($action), ['index', 'detail'], true) || $this->user->isAdmin();
     }
 
     public function index(Request $request): Response
@@ -94,7 +101,7 @@ class SensorController extends BaseController
         $sensorId = $request->value('id');
         if ($request->isPost()) {
             $data = SensorData::getOne($request->post('dataId'));
-            if ($data !== null) {
+            if ($data !== null && $data->sensorId === $this->findSensor($sensorId)->id) {
                 $data->delete();
             }
         }

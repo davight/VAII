@@ -11,9 +11,16 @@ use Framework\Http\Responses\Response;
 
 class LocationController extends BaseController
 {
+    /**
+     * Logged in users can read, only administrators can change data.
+     */
     public function authorize(Request $request, string $action): bool
     {
-        return true;
+        if (!$this->user->isLoggedIn()) {
+            return false;
+        }
+        // PHP method names are case-insensitive, so any action not listed here requires an administrator
+        return in_array(strtolower($action), ['index', 'detail'], true) || $this->user->isAdmin();
     }
 
     public function index(Request $request): Response

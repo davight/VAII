@@ -40,23 +40,27 @@
         <nav class="main-nav" aria-label="Hlavná navigácia">
             <ul>
                 <li><a href="<?= $link->url('home.index') ?>">Galéria</a></li>
-                <li><a href="<?= $link->url('report.index') ?>">Moje reporty</a></li>
-                <li><a href="<?= $link->url('user.index') ?>">Používatelia</a></li>
-                <li><a href="<?= $link->url('location.index') ?>">Lokality</a></li>
-                <li><a href="<?= $link->url('sensor.index') ?>">Senzory</a></li>
+                <?php if ($user->isLoggedIn()) { ?>
+                    <li><a href="<?= $link->url('report.index') ?>">Moje reporty</a></li>
+                    <?php if ($user->isAdmin()) { ?>
+                        <li><a href="<?= $link->url('user.index') ?>">Používatelia</a></li>
+                    <?php } ?>
+                    <li><a href="<?= $link->url('location.index') ?>">Lokality</a></li>
+                    <li><a href="<?= $link->url('sensor.index') ?>">Senzory</a></li>
+                <?php } ?>
             </ul>
         </nav>
 
         <div class="auth">
             <?php if ($user->isLoggedIn()) { ?>
                 <div class="user">
-                    <span><?= $user->getName() ?></span>
+                    <span><?= htmlspecialchars($user->getName()) ?></span>
                     <span class="avatar" aria-hidden="true"></span>
                 </div>
                 <a href="<?= $link->url('auth.logout') ?>" class="btn">Odhlásiť sa</a>
             <?php } else { ?>
                 <a href="<?= App\Configuration::LOGIN_URL ?>" class="btn">Prihlásiť sa</a>
-                <a href="#" class="btn">Registrovať sa</a>
+                <a href="<?= $link->url('auth.register') ?>" class="btn">Registrovať sa</a>
             <?php } ?>
         </div>
 

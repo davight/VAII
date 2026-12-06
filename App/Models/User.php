@@ -2,13 +2,42 @@
 
 namespace App\Models;
 
+use Framework\Core\IIdentity;
 use Framework\Core\Model;
 
-class User extends Model
+class User extends Model implements IIdentity
 {
+    public const MIN_PASSWORD_LENGTH = 6;
+
     public ?int $id = null;
     public ?string $username = null;
     public ?string $role = 'user';
+    public ?string $passwordHash = '';
+
+    public function getId(): ?int
+    {
+        return $this->id;
+    }
+
+    public function getName(): string
+    {
+        return $this->username ?? '';
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === 'admin';
+    }
+
+    public function setPassword(string $password): void
+    {
+        $this->passwordHash = password_hash($password, PASSWORD_DEFAULT);
+    }
+
+    public static function findByUsername(string $username): ?User
+    {
+        return self::getAll('username = ?', [$username], limit: 1)[0] ?? null;
+    }
 
     /**
      * M:N – locations linked to this user through user_locations.
